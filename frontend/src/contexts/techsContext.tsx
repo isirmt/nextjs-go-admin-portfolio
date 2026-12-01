@@ -22,9 +22,17 @@ const sortByName = (stacks: CommonTechStack[]) =>
 
 const TechsContext = createContext<TechsContextValue | null>(null);
 
-export function TechsProvider({ children }: { children: React.ReactNode }) {
-  const [techs, setTechs] = useState<CommonTechStack[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+type TechsProviderProps = {
+  children: React.ReactNode;
+  initialTechs?: CommonTechStack[];
+};
+
+export function TechsProvider({ children, initialTechs }: TechsProviderProps) {
+  const hasInitialTechs = initialTechs !== undefined;
+  const [techs, setTechs] = useState<CommonTechStack[]>(() =>
+    hasInitialTechs ? sortByName(initialTechs) : [],
+  );
+  const [isLoading, setIsLoading] = useState(!hasInitialTechs);
   const [error, setError] = useState<string | null>(null);
 
   const fetchTechs = useCallback(async () => {
@@ -47,8 +55,9 @@ export function TechsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (hasInitialTechs) return;
     fetchTechs();
-  }, [fetchTechs]);
+  }, [hasInitialTechs, fetchTechs]);
 
   const value = useMemo(
     () => ({ techs, isLoading, error, refreshTechs: fetchTechs }),

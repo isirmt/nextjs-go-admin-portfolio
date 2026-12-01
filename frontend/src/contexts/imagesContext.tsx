@@ -23,14 +23,19 @@ const ImagesContext = createContext<ImagesContextValue | null>(null);
 type ImagesProviderProps = {
   children: React.ReactNode;
   access?: "public" | "admin";
+  initialImages?: CommonImage[];
 };
 
 export function ImagesProvider({
   children,
   access = "public",
+  initialImages,
 }: ImagesProviderProps) {
-  const [images, setImages] = useState<CommonImage[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const hasInitialImages = initialImages !== undefined;
+  const [images, setImages] = useState<CommonImage[]>(() =>
+    hasInitialImages ? initialImages : [],
+  );
+  const [isLoading, setIsLoading] = useState(!hasInitialImages);
   const [error, setError] = useState<string | null>(null);
 
   const fetchImages = useCallback(async () => {
@@ -56,8 +61,9 @@ export function ImagesProvider({
   }, [access]);
 
   useEffect(() => {
+    if (hasInitialImages) return;
     fetchImages();
-  }, [fetchImages]);
+  }, [hasInitialImages, fetchImages]);
 
   const value = useMemo(
     () => ({ images, isLoading, error, refreshImages: fetchImages }),
