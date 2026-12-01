@@ -68,7 +68,7 @@ export default function SelectedDetailScreen({
           <div className="absolute top-26 left-0 h-0 w-full border-b border-[#555]" />
           <section className="relative mx-auto flex min-h-dvh max-w-6xl flex-col px-10 pt-5 pb-10">
             <div>
-              <div className="flex max-w-full text-7xl leading-none font-black whitespace-nowrap text-[#6354eb]">
+              <div className="flex max-w-full items-center text-7xl leading-none font-black whitespace-nowrap text-[#6354eb]">
                 <DateCard date={selectedLastWork?.created_at ?? ""} />
                 <MarqueeText
                   containerClassName="min-w-0 flex-1"
