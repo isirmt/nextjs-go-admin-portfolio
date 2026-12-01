@@ -1,6 +1,5 @@
 "use client";
 
-import { useImagesContext } from "@/contexts/imagesContext";
 import { useInViewAnimation } from "@/hooks/useInViewAnimation";
 import { useTechInfoGetter } from "@/hooks/useTechInfoGetter";
 import { Work } from "@/types/works/common";
@@ -27,7 +26,6 @@ export default function WorkCard({
   selectingFunc: (id?: string) => void;
   onRecordClick?: (id: string) => void;
 }) {
-  const { images } = useImagesContext();
   const [isHovered, setIsHovered] = useState(false);
   const randomInViewDelayMs = useMemo(
     () => delayFromId(work.id, 300),
@@ -47,19 +45,9 @@ export default function WorkCard({
       threshold: 0.15,
       delayMs: randomInViewDelayMs,
     });
-  const imageInfo = useMemo(
-    () =>
-      work.thumbnail_image_id
-        ? images.find((image) => image.id === work.thumbnail_image_id)
-        : undefined,
-    [images, work.thumbnail_image_id],
-  );
 
   const { techsInfo } = useTechInfoGetter(work.tech_stacks);
-  const thumbnailAlt = useMemo(
-    () => imageInfo?.file_name ?? `${work.title}のサムネイル`,
-    [imageInfo, work.title],
-  );
+  const thumbnailAlt = `${work.title}のサムネイル`;
   const isSelected = selectingId === work.id;
 
   return (

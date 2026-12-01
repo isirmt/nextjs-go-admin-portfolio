@@ -1,4 +1,3 @@
-import type { CommonImage } from "@/types/images/common";
 import type { CommonTechStack } from "@/types/techStacks/common";
 import type { Work } from "@/types/works/common";
 
@@ -37,10 +36,4 @@ export async function getPublicTechStacks(
     (await fetchPublicWorks<CommonTechStack[]>("/tech-stacks", revalidate)) ??
     []
   );
-}
-
-export async function getPublicImages(
-  revalidate?: number,
-): Promise<CommonImage[]> {
-  return (await fetchPublicWorks<CommonImage[]>("/images", revalidate)) ?? [];
 }
