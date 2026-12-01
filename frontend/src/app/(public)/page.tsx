@@ -9,6 +9,11 @@ import { Metadata } from "next";
 import HomeSearchWindow from "@/components/works/homeSearchWindow";
 import ProfileSection from "@/components/profile/section";
 import { getPublicBlogArticles } from "@/lib/blogs/publicApi";
+import {
+  getPublicImages,
+  getPublicTechStacks,
+  getPublicWorks,
+} from "@/lib/works/publicApi";
 import { LatestBlogArticlesProvider } from "@/contexts/latestBlogArticlesContext";
 import LatestArticleSection from "@/components/blogs/latestArticleSection";
 
@@ -50,13 +55,18 @@ export default async function Home({
   const isPrivacy = "privacy" in params;
   const initialWorkId =
     typeof params.work === "string" ? params.work : undefined;
-  const latestArticles = await getPublicBlogArticles(5);
+  const [latestArticles, works, techs, images] = await Promise.all([
+    getPublicBlogArticles(5),
+    getPublicWorks(),
+    getPublicTechStacks(),
+    getPublicImages(),
+  ]);
 
   return (
     <main>
-      <ImagesProvider>
-        <WorksProvider>
-          <TechsProvider>
+      <ImagesProvider initialImages={images}>
+        <WorksProvider initialWorks={works}>
+          <TechsProvider initialTechs={techs}>
             <SelectingCubeContextProvider>
               <LatestBlogArticlesProvider articles={latestArticles}>
                 <HomeSearchWindow initialWorkId={initialWorkId} />

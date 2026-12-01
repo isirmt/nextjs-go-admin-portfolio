@@ -19,9 +19,27 @@ type WorksContextValue = {
 
 const WorksContext = createContext<WorksContextValue | null>(null);
 
-export function WorksProvider({ children }: { children: React.ReactNode }) {
-  const [works, setWorks] = useState<Work[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+type WorksProviderProps = {
+  children: React.ReactNode;
+  initialWorks?: Work[];
+};
+
+const sanitizeWorks = (parsedWorks: Work[]): Work[] =>
+  Array.isArray(parsedWorks)
+    ? parsedWorks.map((work) => ({
+        ...work,
+        images: work.images ?? [],
+        urls: work.urls ?? [],
+        tech_stacks: work.tech_stacks ?? [],
+      }))
+    : [];
+
+export function WorksProvider({ children, initialWorks }: WorksProviderProps) {
+  const hasInitialWorks = initialWorks !== undefined;
+  const [works, setWorks] = useState<Work[]>(() =>
+    hasInitialWorks ? sanitizeWorks(initialWorks) : [],
+  );
+  const [isLoading, setIsLoading] = useState(!hasInitialWorks);
   const [error, setError] = useState<string | null>(null);
 
   const refreshWorks = useCallback(async () => {
@@ -35,15 +53,7 @@ export function WorksProvider({ children }: { children: React.ReactNode }) {
         throw new Error(message);
       }
       const parsedWorks = (await response.json()) as Work[];
-      const sanitizedWorks = Array.isArray(parsedWorks)
-        ? parsedWorks.map((work) => ({
-            ...work,
-            images: work.images ?? [],
-            urls: work.urls ?? [],
-            tech_stacks: work.tech_stacks ?? [],
-          }))
-        : [];
-      setWorks(sanitizedWorks);
+      setWorks(sanitizeWorks(parsedWorks));
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "作品一覧の取得に失敗しました",
@@ -54,8 +64,9 @@ export function WorksProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (hasInitialWorks) return;
     refreshWorks();
-  }, [refreshWorks]);
+  }, [hasInitialWorks, refreshWorks]);
 
   const value = useMemo(
     () => ({ works, isLoading, error, refreshWorks }),
