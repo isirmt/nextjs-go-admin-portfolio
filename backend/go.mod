@@ -9,7 +9,7 @@ require (
 )
 
 require (
-	github.com/yuin/goldmark/v2 v2.1.16
+	github.com/yuin/goldmark/v2 v2.1.17
 	gorm.io/gen v0.3.29
 )
 
