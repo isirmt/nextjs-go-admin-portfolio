@@ -1,12 +1,16 @@
 "use client";
 
-import { useHeroDeck, useHeroScene } from "@/components/hero/deck";
 import { useSelectingCubeContext } from "@/contexts/selectingCubeContext";
 import { useWorksContext } from "@/contexts/worksContext";
 import { lightenHex } from "@/lib/sketch/colorChanger";
 import type { Collider, RigidBody } from "@dimforge/rapier2d-compat";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createRealtimeWorldAnimation,
+  REALTIME_WORLD_TIMESTEP,
+} from "./realtimeWorldAnimation";
+import { useRealtimeWorldVisibility } from "./useRealtimeWorldVisibility";
 
 type WorkClickEvent = { type: "work_click"; workId: string; seq: number };
 type Box = { workId: string; body: RigidBody; collider: Collider };
@@ -15,19 +19,14 @@ type Appearance = { color: string; thumbnailUrl?: string };
 const MAX_BOXES = 30;
 const DEFAULT_COLOR = "#6dd3ce";
 const SCALE = 80;
-const STEP = 1 / 60;
 const randomInRange = (min: number, max: number) =>
   min + Math.random() * (max - min);
 
 export default function RealtimeWorld() {
-  const { isCurrent } = useHeroScene();
-  const { isTransitioning } = useHeroDeck();
   const { works } = useWorksContext();
   const { setSelectingCubeId, emitCubeClick } = useSelectingCubeContext();
   const isLock = useSearchParams().get("lock") === "true";
   const [isSpawnEnded, setIsSpawnEnded] = useState(false);
-  const [isVisible, setIsVisible] = useState(true);
-  const [isDocumentVisible, setIsDocumentVisible] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const spawnRef = useRef<((workId: string) => void) | null>(null);
@@ -35,8 +34,7 @@ export default function RealtimeWorld() {
   const syncAnimationRef = useRef<() => void>(() => {});
   const activeRef = useRef(false);
   const appearanceRef = useRef(new Map<string, Appearance>());
-  const isActive =
-    isVisible && isDocumentVisible && (isCurrent || isTransitioning);
+  const isActive = useRealtimeWorldVisibility(containerRef);
 
   const appearanceMap = useMemo(() => {
     const map = new Map<string, Appearance>();
@@ -73,7 +71,7 @@ export default function RealtimeWorld() {
         if (disposed) return;
 
         const world = new RAPIER.World({ x: 0, y: -4.9 });
-        world.timestep = STEP;
+        world.timestep = REALTIME_WORLD_TIMESTEP;
         const boxes: Box[] = [];
         const boundaries: Collider[] = [];
         const images = new Map<string, HTMLImageElement>();
@@ -82,9 +80,6 @@ export default function RealtimeWorld() {
         let boxSize = 1;
         let pointer: { x: number; y: number } | null = null;
         let hovered: Box | null = null;
-        let frameId: number | null = null;
-        let previousTime: number | null = null;
-        let accumulator = 0;
 
         const setHovered = (box: Box | null) => {
           if (hovered === box) return;
@@ -237,32 +232,14 @@ export default function RealtimeWorld() {
           if (boxes.length === MAX_BOXES) setIsSpawnEnded(true);
           draw();
         };
-        const frame = (time: number) => {
-          frameId = null;
-          if (!activeRef.current) return;
-          if (previousTime !== null)
-            accumulator += Math.min((time - previousTime) / 1000, 0.05);
-          previousTime = time;
-          while (accumulator >= STEP) {
-            world.step();
-            accumulator -= STEP;
-          }
-          setHovered(hitTest());
-          draw();
-          frameId = requestAnimationFrame(frame);
-        };
-        const syncAnimation = () => {
-          if (activeRef.current && frameId === null) {
-            previousTime = null;
-            frameId = requestAnimationFrame(frame);
-          } else if (!activeRef.current && frameId !== null) {
-            cancelAnimationFrame(frameId);
-            frameId = null;
-            previousTime = null;
-            accumulator = 0;
-            setHovered(null);
-          }
-        };
+        const animation = createRealtimeWorldAnimation({
+          step: () => world.step(),
+          render: () => {
+            setHovered(hitTest());
+            draw();
+          },
+          onPause: () => setHovered(null),
+        });
         const updatePointer = (event: PointerEvent) => {
           const rect = canvas.getBoundingClientRect();
           pointer = {
@@ -296,10 +273,10 @@ export default function RealtimeWorld() {
         resize();
         spawnRef.current = spawn;
         for (const workId of pendingSpawnsRef.current.splice(0)) spawn(workId);
-        syncAnimationRef.current = syncAnimation;
-        syncAnimation();
+        syncAnimationRef.current = () => animation.setActive(activeRef.current);
+        syncAnimationRef.current();
         cleanupScene = () => {
-          if (frameId !== null) cancelAnimationFrame(frameId);
+          animation.dispose();
           observer.disconnect();
           canvas.removeEventListener("pointermove", updatePointer);
           canvas.removeEventListener("pointerleave", leave);
@@ -392,22 +369,6 @@ export default function RealtimeWorld() {
     return () => window.clearInterval(timer);
   }, [spawnBox, hasWorks]);
 
-  useEffect(() => {
-    const updateVisibility = () => setIsDocumentVisible(!document.hidden);
-    updateVisibility();
-    document.addEventListener("visibilitychange", updateVisibility);
-    return () =>
-      document.removeEventListener("visibilitychange", updateVisibility);
-  }, []);
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const observer = new IntersectionObserver(([entry]) =>
-      setIsVisible(entry.isIntersecting),
-    );
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     if (!isLock) return;
     const { style } = document.body;
