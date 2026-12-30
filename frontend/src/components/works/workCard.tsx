@@ -58,7 +58,7 @@ export default function WorkCard({
       }}
     >
       <div
-        className={`${isHovered ? "-top-8" : "-top-9"} pointer-events-none absolute z-3 max-w-full rounded-xl bg-[#6354eb] px-3 py-1 text-sm whitespace-nowrap text-white drop-shadow-sm drop-shadow-[#a39ed1] transition-all duration-100 select-none before:absolute before:top-0 before:left-[50%] before:-z-1 before:block before:translate-x-[-50%] before:translate-y-full before:border-[22px_10px_0px_10px] before:border-x-transparent before:border-t-[#6354eb] before:content-['']`}
+        className={`${isHovered ? "-top-9 md:-top-8" : "-top-9"} pointer-events-none absolute z-3 max-w-full rounded-xl bg-[#6354eb] px-3 py-1 text-sm whitespace-nowrap text-white drop-shadow-sm drop-shadow-[#a39ed1] transition-all duration-100 select-none before:absolute before:top-0 before:left-[50%] before:-z-1 before:block before:translate-x-[-50%] before:translate-y-full before:border-[22px_10px_0px_10px] before:border-x-transparent before:border-t-[#6354eb] before:content-['']`}
       >
         <MarqueeText text={work.comment} />
       </div>
@@ -73,10 +73,10 @@ export default function WorkCard({
         }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`group relative flex cursor-pointer items-center justify-center drop-shadow-[0_25px_25px_#dbe7ff85] transition-all duration-100 ${isSelected ? "scale-110" : ""}`}
+        className={`group relative flex cursor-pointer items-center justify-center drop-shadow-[0_25px_25px_#ccddff85] transition-all duration-100 md:drop-shadow-[0_25px_25px_#dbe7ff85] ${isSelected ? "scale-110" : ""}`}
       >
         <div
-          className={`pointer-events-none absolute z-0 size-[95%] bg-[#94d5f3] transition-all duration-300 ${isSelected ? "-rotate-360 delay-200 ease-linear" : "ease-over rotate-17"}`}
+          className={`pointer-events-none absolute z-0 hidden size-[95%] bg-[#94d5f3] transition-all duration-300 md:block ${isSelected ? "-rotate-360 delay-200 ease-linear" : "ease-over rotate-17"}`}
         />
         <div
           className={`relative z-2 flex aspect-square size-72 items-center justify-center overflow-hidden bg-white transition-all ${isSelected ? "rounded-3xl" : "rounded-xl"}`}
