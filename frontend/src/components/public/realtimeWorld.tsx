@@ -32,6 +32,7 @@ export default function RealtimeWorld() {
   const spawnRef = useRef<((workId: string) => void) | null>(null);
   const pendingSpawnsRef = useRef<string[]>([]);
   const syncAnimationRef = useRef<() => void>(() => {});
+  const redrawRef = useRef<() => void>(() => {});
   const activeRef = useRef(false);
   const appearanceRef = useRef(new Map<string, Appearance>());
   const isActive = useRealtimeWorldVisibility(containerRef);
@@ -51,6 +52,7 @@ export default function RealtimeWorld() {
 
   useEffect(() => {
     appearanceRef.current = appearanceMap;
+    redrawRef.current();
   }, [appearanceMap]);
   useEffect(() => {
     activeRef.current = isActive;
@@ -82,10 +84,11 @@ export default function RealtimeWorld() {
         let hovered: Box | null = null;
 
         const setHovered = (box: Box | null) => {
-          if (hovered === box) return;
+          if (hovered === box) return false;
           hovered = box;
           canvas.style.cursor = box ? "pointer" : "auto";
           setSelectingCubeId(box?.workId ?? null);
+          return true;
         };
         const hitTest = () => {
           if (!pointer) return null;
@@ -185,12 +188,15 @@ export default function RealtimeWorld() {
           );
           if (triangle)
             addBoundary(triangle.setTranslation(worldWidth / 2, floorY));
-          for (const box of boxes)
+          for (const box of boxes) {
             box.collider.setHalfExtents({ x: boxSize / 2, y: boxSize / 2 });
+            box.body.wakeUp();
+          }
           setHovered(hitTest());
           draw();
           for (const workId of pendingSpawnsRef.current.splice(0))
             spawn(workId);
+          syncAnimationRef.current();
         };
         const spawn = (workId: string) => {
           if (boxes.length >= MAX_BOXES) return;
@@ -231,6 +237,7 @@ export default function RealtimeWorld() {
           boxes.push({ workId, body, collider });
           if (boxes.length === MAX_BOXES) setIsSpawnEnded(true);
           draw();
+          syncAnimationRef.current();
         };
         const animation = createRealtimeWorldAnimation({
           step: () => world.step(),
@@ -238,7 +245,10 @@ export default function RealtimeWorld() {
             setHovered(hitTest());
             draw();
           },
-          onPause: () => setHovered(null),
+          hasAwakeBodies: () => boxes.some((box) => !box.body.isSleeping()),
+          onPause: () => {
+            if (setHovered(null)) draw();
+          },
         });
         const updatePointer = (event: PointerEvent) => {
           const rect = canvas.getBoundingClientRect();
@@ -246,13 +256,11 @@ export default function RealtimeWorld() {
             x: (event.clientX - rect.left - width / 2) / SCALE,
             y: (height / 2 - (event.clientY - rect.top)) / SCALE,
           };
-          setHovered(hitTest());
-          draw();
+          if (setHovered(hitTest())) draw();
         };
         const leave = () => {
           pointer = null;
-          setHovered(null);
-          draw();
+          if (setHovered(null)) draw();
         };
         const click = (event: MouseEvent) => {
           const rect = canvas.getBoundingClientRect();
@@ -273,7 +281,11 @@ export default function RealtimeWorld() {
         resize();
         spawnRef.current = spawn;
         for (const workId of pendingSpawnsRef.current.splice(0)) spawn(workId);
-        syncAnimationRef.current = () => animation.setActive(activeRef.current);
+        redrawRef.current = draw;
+        syncAnimationRef.current = () => {
+          if (activeRef.current && setHovered(hitTest())) draw();
+          animation.setActive(activeRef.current);
+        };
         syncAnimationRef.current();
         cleanupScene = () => {
           animation.dispose();
@@ -284,6 +296,7 @@ export default function RealtimeWorld() {
           canvas.removeEventListener("contextmenu", preventMenu);
           spawnRef.current = null;
           syncAnimationRef.current = () => {};
+          redrawRef.current = () => {};
           setHovered(null);
           world.free();
         };

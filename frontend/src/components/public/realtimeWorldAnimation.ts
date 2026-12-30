@@ -3,16 +3,23 @@ export const REALTIME_WORLD_TIMESTEP = 1 / 60;
 export function createRealtimeWorldAnimation({
   step,
   render,
+  hasAwakeBodies,
   onPause,
 }: {
   step: () => void;
   render: () => void;
+  hasAwakeBodies: () => boolean;
   onPause: () => void;
 }) {
   let active = false;
   let frameId: number | null = null;
   let previousTime: number | null = null;
   let accumulator = 0;
+
+  const resetClock = () => {
+    previousTime = null;
+    accumulator = 0;
+  };
 
   const frame = (time: number) => {
     frameId = null;
@@ -25,20 +32,24 @@ export function createRealtimeWorldAnimation({
       accumulator -= REALTIME_WORLD_TIMESTEP;
     }
     render();
-    frameId = requestAnimationFrame(frame);
+    if (hasAwakeBodies()) {
+      frameId = requestAnimationFrame(frame);
+    } else {
+      resetClock();
+    }
   };
 
   const setActive = (nextActive: boolean) => {
+    const wasActive = active;
     active = nextActive;
-    if (active && frameId === null) {
-      previousTime = null;
-      frameId = requestAnimationFrame(frame);
-    } else if (!active && frameId !== null) {
-      cancelAnimationFrame(frameId);
+    if (!active) {
+      if (frameId !== null) cancelAnimationFrame(frameId);
       frameId = null;
-      previousTime = null;
-      accumulator = 0;
-      onPause();
+      resetClock();
+      if (wasActive) onPause();
+    } else if (frameId === null && hasAwakeBodies()) {
+      resetClock();
+      frameId = requestAnimationFrame(frame);
     }
   };
 
