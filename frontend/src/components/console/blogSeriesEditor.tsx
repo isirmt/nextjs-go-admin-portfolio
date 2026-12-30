@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useBlogArticlesContext } from "@/contexts/blogArticlesContext";
 import { useBlogSeriesContext } from "@/contexts/blogSeriesContext";
 import useConsoleMutation from "@/hooks/useConsoleMutation";
+import useUnsavedChanges from "@/hooks/useUnsavedChanges";
 import useConsoleTextField from "@/hooks/useConsoleTextField";
 import backendApi from "@/lib/auth/backendFetch";
 import type { BlogSeries } from "@/types/blogs/common";
@@ -33,11 +34,13 @@ import { formatJapaneseDateTime } from "@/lib/date";
 type BlogSeriesEditorProps = {
   series: BlogSeries | null;
   onSaved: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
 export default function BlogSeriesEditor({
   series,
   onSaved,
+  onDirtyChange,
 }: BlogSeriesEditorProps) {
   const { articles } = useBlogArticlesContext();
   const { refreshBlogSeries } = useBlogSeriesContext();
@@ -47,6 +50,15 @@ export default function BlogSeriesEditor({
   const [articleIds, setArticleIds] = useState(
     series?.articles.map((article) => article.id) ?? [],
   );
+  const { isDirty } = useUnsavedChanges({
+    title: title.value,
+    slug: slug.value,
+    description: description.value,
+    articleIds,
+  });
+  useEffect(() => {
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
   const { isPending, error, run } = useConsoleMutation();
 
   const handleToggleArticle = useCallback((articleId: string) => {

@@ -9,6 +9,7 @@ import { ImagesProvider } from "@/contexts/imagesContext";
 import { useBlogArticlesContext } from "@/contexts/blogArticlesContext";
 import { BlogTagsProvider } from "@/contexts/blogTagsContext";
 import useConsoleMutation from "@/hooks/useConsoleMutation";
+import useUnsavedChanges from "@/hooks/useUnsavedChanges";
 import backendApi, { fetchAdminOrPublic } from "@/lib/auth/backendFetch";
 import { getNextBlogSlug } from "@/lib/blogs/slug";
 import type { BlogArticle } from "@/types/blogs/common";
@@ -64,6 +65,17 @@ function BlogArticleEditorForm({ articleId }: BlogArticleEditorProps) {
     error: submitError,
     run: runSubmit,
   } = useConsoleMutation();
+  const [initialized, setInitialized] = useState(false);
+  const formValues = {
+    status,
+    title: title.value,
+    slug: slug.value,
+    publishedAt: publishedAt.value,
+    thumbnailImageIds,
+    tagIds,
+    bodyMarkdown: bodyMarkdown.value,
+  };
+  const { markSaved } = useUnsavedChanges(formValues, initialized);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
@@ -74,6 +86,7 @@ function BlogArticleEditorForm({ articleId }: BlogArticleEditorProps) {
     if (slug.value.trim() === "") {
       resetSlug(getNextBlogSlug(articles));
     }
+    setInitialized(true);
   }, [articleId, articles, isLoading, resetSlug, slug.value]);
 
   useEffect(() => {
@@ -109,6 +122,7 @@ function BlogArticleEditorForm({ articleId }: BlogArticleEditorProps) {
         } else {
           resetPublishedAt();
         }
+        setInitialized(true);
       } catch (reason) {
         if (isCurrent)
           setLoadError(
@@ -159,6 +173,7 @@ function BlogArticleEditorForm({ articleId }: BlogArticleEditorProps) {
       }, "記事の保存に失敗しました");
 
       if (result.ok) {
+        markSaved(formValues);
         setSubmitSuccess(articleId ? "更新しました" : "作成しました");
         if (!articleId) router.replace(`/console/blogs/${result.data.id}`);
       }

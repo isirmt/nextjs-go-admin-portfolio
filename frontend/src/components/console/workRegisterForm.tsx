@@ -1,7 +1,7 @@
 "use client";
 
 import backendApi from "@/lib/auth/backendFetch";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import StackSelectingBox from "./stackSelectingBox";
 import ConsoleFormFeedback from "./consoleFormFeedback";
 import WorkUrlsInput, {
@@ -10,6 +10,7 @@ import WorkUrlsInput, {
 } from "./workUrlsInput";
 import { useWorksContext } from "@/contexts/worksContext";
 import useConsoleMutation from "@/hooks/useConsoleMutation";
+import useUnsavedChanges from "@/hooks/useUnsavedChanges";
 import useConsoleTextField from "@/hooks/useConsoleTextField";
 import type { Work } from "@/types/works/common";
 import ConsoleImagePicker from "./consoleImagePicker";
@@ -106,6 +107,31 @@ export default function WorkRegisterForm({
   const [inputUrls, setInputUrls] = useState<WorkUrlItem[]>(
     initializeUrlItems(initialValues?.urls),
   );
+  const formValues = useMemo(
+    () => ({
+      title: title.value,
+      comment: comment.value,
+      publishedDate: publishedDate.value,
+      accentColor: accentColor.value,
+      inputThumbnailImage,
+      inputWorkImages,
+      inputTechStacks,
+      description: description.value,
+      urls: inputUrls.map(({ label, url }) => ({ label, url })),
+    }),
+    [
+      title.value,
+      comment.value,
+      publishedDate.value,
+      accentColor.value,
+      inputThumbnailImage,
+      inputWorkImages,
+      inputTechStacks,
+      description.value,
+      inputUrls,
+    ],
+  );
+  const { markSaved } = useUnsavedChanges(formValues);
   const {
     isPending: isSubmitting,
     error: submitError,
@@ -203,6 +229,7 @@ export default function WorkRegisterForm({
             : ((await response.json()) as { id?: string }).id;
 
           await refreshWorks();
+          markSaved(formValues);
           if (!isEditingMode) {
             resetNewWorkForm();
           }
@@ -215,6 +242,8 @@ export default function WorkRegisterForm({
       );
     },
     [
+      formValues,
+      markSaved,
       inputTechStacks,
       inputThumbnailImage,
       inputUrls,

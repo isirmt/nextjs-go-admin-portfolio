@@ -13,9 +13,10 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useBlogSeriesContext } from "@/contexts/blogSeriesContext";
 import useConsoleMutation from "@/hooks/useConsoleMutation";
+import useUnsavedChanges from "@/hooks/useUnsavedChanges";
 import backendApi from "@/lib/auth/backendFetch";
 import { formatJapaneseDateTime } from "@/lib/date";
 import type { BlogArticleSummary, BlogSeries } from "@/types/blogs/common";
@@ -81,12 +82,18 @@ function SortableSeriesArticle({
 function SeriesArticleOrder({
   series,
   onSaved,
+  onDirtyChange,
 }: {
   series: BlogSeries;
   onSaved: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const { refreshBlogSeries } = useBlogSeriesContext();
   const [articles, setArticles] = useState(series.articles);
+  const { isDirty } = useUnsavedChanges(articles.map((article) => article.id));
+  useEffect(() => {
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
   const { isPending, error, run } = useConsoleMutation();
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
@@ -172,7 +179,9 @@ export default function BlogSeriesViewer() {
     useBlogSeriesContext();
   const [editingSeries, setEditingSeries] = useState<BlogSeries | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isEditorDirty, setIsEditorDirty] = useState(false);
   const [expandedSeriesID, setExpandedSeriesID] = useState<string | null>(null);
+  const [isOrderDirty, setIsOrderDirty] = useState(false);
   const [deletingSeries, setDeletingSeries] = useState<BlogSeries | null>(null);
   const {
     isPending: isDeleting,
@@ -273,9 +282,17 @@ export default function BlogSeriesViewer() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                          onSelect={() =>
-                            setExpandedSeriesID(isExpanded ? null : item.id)
-                          }
+                          onSelect={() => {
+                            if (
+                              isOrderDirty &&
+                              !window.confirm(
+                                "保存されていない変更があります。閉じますか？",
+                              )
+                            )
+                              return;
+                            setIsOrderDirty(false);
+                            setExpandedSeriesID(isExpanded ? null : item.id);
+                          }}
                         >
                           <ListOrderedIcon />
                           {isExpanded ? "並び替えを閉じる" : "記事を並び替え"}
@@ -300,7 +317,11 @@ export default function BlogSeriesViewer() {
                     <TableCell colSpan={4} className="p-0">
                       <SeriesArticleOrder
                         series={item}
-                        onSaved={() => setExpandedSeriesID(null)}
+                        onDirtyChange={setIsOrderDirty}
+                        onSaved={() => {
+                          setIsOrderDirty(false);
+                          setExpandedSeriesID(null);
+                        }}
                       />
                     </TableCell>
                   </TableRow>
@@ -310,7 +331,19 @@ export default function BlogSeriesViewer() {
           })}
         </TableBody>
       </Table>
-      <Dialog open={isEditorOpen} onOpenChange={setIsEditorOpen}>
+      <Dialog
+        open={isEditorOpen}
+        onOpenChange={(open) => {
+          if (
+            !open &&
+            isEditorDirty &&
+            !window.confirm("保存されていない変更があります。閉じますか？")
+          )
+            return;
+          setIsEditorOpen(open);
+          if (!open) setIsEditorDirty(false);
+        }}
+      >
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl shadow-none sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>
@@ -320,7 +353,11 @@ export default function BlogSeriesViewer() {
           <BlogSeriesEditor
             key={editingSeries?.id ?? "new"}
             series={editingSeries}
-            onSaved={() => setIsEditorOpen(false)}
+            onDirtyChange={setIsEditorDirty}
+            onSaved={() => {
+              setIsEditorDirty(false);
+              setIsEditorOpen(false);
+            }}
           />
         </DialogContent>
       </Dialog>
