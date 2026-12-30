@@ -19,6 +19,7 @@ type Appearance = { color: string; thumbnailUrl?: string };
 const MAX_BOXES = 30;
 const DEFAULT_COLOR = "#6dd3ce";
 const SCALE = 80;
+const BOX_CORNER_RADIUS_RATIO = 0.12;
 const randomInRange = (min: number, max: number) =>
   min + Math.random() * (max - min);
 
@@ -100,7 +101,11 @@ export default function RealtimeWorld() {
             const angle = box.body.rotation();
             const x = dx * Math.cos(angle) + dy * Math.sin(angle);
             const y = -dx * Math.sin(angle) + dy * Math.cos(angle);
-            if (Math.abs(x) <= boxSize / 2 && Math.abs(y) <= boxSize / 2)
+            const radius = boxSize * BOX_CORNER_RADIUS_RATIO;
+            const straightEdge = boxSize / 2 - radius;
+            const cornerX = Math.max(Math.abs(x) - straightEdge, 0);
+            const cornerY = Math.max(Math.abs(y) - straightEdge, 0);
+            if (cornerX * cornerX + cornerY * cornerY <= radius * radius)
               return box;
           }
           return null;
@@ -121,7 +126,15 @@ export default function RealtimeWorld() {
             context.rotate(-box.body.rotation());
             context.fillStyle =
               appearance?.color ?? lightenHex(DEFAULT_COLOR, 0.1);
-            context.fillRect(-size / 2, -size / 2, size, size);
+            context.beginPath();
+            context.roundRect(
+              -size / 2,
+              -size / 2,
+              size,
+              size,
+              size * BOX_CORNER_RADIUS_RATIO,
+            );
+            context.fill();
             const url = appearance?.thumbnailUrl;
             if (box === hovered && url) {
               let image = images.get(url);
@@ -134,6 +147,7 @@ export default function RealtimeWorld() {
                 images.set(url, image);
               }
               if (image.complete && image.naturalWidth > 0) {
+                context.clip();
                 context.drawImage(image, -size / 2, -size / 2, size, size);
               }
             }
