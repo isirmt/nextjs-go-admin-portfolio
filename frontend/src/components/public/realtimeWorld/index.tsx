@@ -29,6 +29,7 @@ export default function RealtimeWorld() {
   const isLock = useSearchParams().get("lock") === "true";
   const [isSpawnEnded, setIsSpawnEnded] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const thumbnailRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const spawnRef = useRef<((workId: string) => void) | null>(null);
   const pendingSpawnsRef = useRef<string[]>([]);
@@ -63,8 +64,9 @@ export default function RealtimeWorld() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
+    const thumbnail = thumbnailRef.current;
     const context = canvas?.getContext("2d");
-    if (!canvas || !container || !context) return;
+    if (!canvas || !container || !thumbnail || !context) return;
 
     let disposed = false;
     let cleanupScene = () => {};
@@ -77,7 +79,6 @@ export default function RealtimeWorld() {
         world.timestep = REALTIME_WORLD_TIMESTEP;
         const boxes: Box[] = [];
         const boundaries: Collider[] = [];
-        const images = new Map<string, HTMLImageElement>();
         let width = 0;
         let height = 0;
         let boxSize = 1;
@@ -135,24 +136,30 @@ export default function RealtimeWorld() {
               size * BOX_CORNER_RADIUS_RATIO,
             );
             context.fill();
-            const url = appearance?.thumbnailUrl;
-            if (box === hovered && url) {
-              let image = images.get(url);
-              if (!image) {
-                image = new Image();
-                image.onload = () => {
-                  if (!disposed) draw();
-                };
-                image.src = url;
-                images.set(url, image);
-              }
-              if (image.complete && image.naturalWidth > 0) {
-                context.clip();
-                context.drawImage(image, -size / 2, -size / 2, size, size);
-              }
-            }
             context.restore();
           }
+
+          const url =
+            hovered && appearanceRef.current.get(hovered.workId)?.thumbnailUrl;
+          if (!hovered || !url) {
+            thumbnail.style.display = "none";
+            thumbnail.style.backgroundImage = "";
+            return;
+          }
+
+          const position = hovered.body.translation();
+          const size = boxSize * SCALE;
+          const backgroundImage = `url("${url}")`;
+          if (thumbnail.style.backgroundImage !== backgroundImage) {
+            thumbnail.style.backgroundImage = backgroundImage;
+          }
+          thumbnail.style.width = `${size}px`;
+          thumbnail.style.height = `${size}px`;
+          thumbnail.style.left = `${width / 2 + position.x * SCALE}px`;
+          thumbnail.style.top = `${height / 2 - position.y * SCALE}px`;
+          thumbnail.style.borderRadius = `${BOX_CORNER_RADIUS_RATIO * 100}%`;
+          thumbnail.style.transform = `translate(-50%, -50%) rotate(${-hovered.body.rotation()}rad)`;
+          thumbnail.style.display = "block";
         };
         const resize = () => {
           const rect = container.getBoundingClientRect();
@@ -311,6 +318,8 @@ export default function RealtimeWorld() {
           spawnRef.current = null;
           syncAnimationRef.current = () => {};
           redrawRef.current = () => {};
+          thumbnail.style.display = "none";
+          thumbnail.style.backgroundImage = "";
           setHovered(null);
           world.free();
         };
@@ -422,6 +431,12 @@ export default function RealtimeWorld() {
           ref={canvasRef}
           className="block size-full"
           aria-hidden="true"
+        />
+        <div
+          ref={thumbnailRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute bg-cover bg-center"
+          style={{ display: "none" }}
         />
       </div>
       <div className="absolute top-24 right-6 hidden flex-row-reverse gap-4 md:flex">
