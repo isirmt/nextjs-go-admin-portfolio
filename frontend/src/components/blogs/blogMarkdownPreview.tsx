@@ -14,6 +14,19 @@ type BlogMarkdownPreviewProps = {
 
 const shikiTheme = "catppuccin-latte";
 
+const colorNumber = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)%?`;
+const rgbColor = new RegExp(
+  String.raw`^rgba?\(\s*(?:${colorNumber}\s*,\s*${colorNumber}\s*,\s*${colorNumber}(?:\s*,\s*${colorNumber})?|${colorNumber}\s+${colorNumber}\s+${colorNumber}(?:\s*\/\s*${colorNumber})?)\s*\)$`,
+  "i",
+);
+
+function isColorCode(value: string) {
+  return (
+    /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value) ||
+    rgbColor.test(value)
+  );
+}
+
 function BlogCodeBlock({
   code,
   language,
@@ -103,16 +116,39 @@ const components: Components = {
       />
     );
   },
-  pre: ({ node, children }) => <>{children}</>,
+  pre: ({ node, children }) => {
+    const code = node?.children[0];
+    if (code?.type === "element" && !code.properties.className) {
+      return (
+        <pre>
+          <code>
+            {code.children
+              .map((child) => (child.type === "text" ? child.value : ""))
+              .join("")}
+          </code>
+        </pre>
+      );
+    }
+    return <>{children}</>;
+  },
   code: ({ node, className, children, ...props }) => {
     const languageAndFileName = className?.match(/language-([^\s]+)/)?.[1];
     const [language, fileName] = languageAndFileName?.split(":", 2) ?? [];
-    if (!language)
+    if (!language) {
+      const color = typeof children === "string" ? children : "";
       return (
-        <code className={className} {...props}>
-          {children}
-        </code>
+        <>
+          <code className={className} {...props}>
+            {children}
+          </code>
+          {isColorCode(color) && (
+            <span className="post_color_swatch" aria-hidden="true">
+              <span style={{ backgroundColor: color }} />
+            </span>
+          )}
+        </>
       );
+    }
     return (
       <BlogCodeBlock
         code={String(children).replace(/\n$/, "")}

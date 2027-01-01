@@ -39,6 +39,14 @@
   @apply mx-1 rounded-sm bg-gray-100 px-1.5 py-0.5 text-blue-900 transition-colors;
 }
 
+.markdown .post_color_swatch {
+  @apply mr-[0.25em] inline-block size-[1em] overflow-hidden rounded-full border border-[#aaa] bg-[conic-gradient(#ddd_25%,#fff_0_50%,#ddd_0_75%,#fff_0)] bg-size-[8px_8px] bg-position-[0_0] align-[-0.1em];
+}
+
+.markdown .post_color_swatch > span {
+  @apply block size-full;
+}
+
 .markdown a.post_hyper_url {
   @apply mx-0.5 break-all text-blue-700 underline transition-colors hover:no-underline;
 }
